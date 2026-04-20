@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+
+# Environment variables (contains secret API keys — never commit this!)
+.env
+
+# Database file (auto-generated)
+backend/db/*.db
+
+# OS files
+.DS_Store
+Thumbs.db

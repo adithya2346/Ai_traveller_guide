@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WanderAI — AI Travel Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="header">
+    <div class="header-content">
+      <div class="logo">
+        <i class="fa-solid fa-plane-departure"></i>
+        <span>WanderAI</span>
+      </div>
+      <nav class="nav">
+        <a href="#" class="nav-link active" data-section="plan">
+          <i class="fa-solid fa-map-pin"></i> Plan Trip
+        </a>
+        <a href="#" class="nav-link" data-section="trips">
+          <i class="fa-solid fa-bookmark"></i> My Trips
+        </a>
+        <a href="#" class="nav-link" id="nav-ask-ai">
+          <i class="fa-solid fa-robot"></i> Ask AI
+        </a>
+        <div class="user-menu hidden" id="user-menu-btn">
+          <i class="fa-solid fa-user-circle" style="margin-right:5px"></i> <span id="auth-username-display"></span>
+          <a href="#" class="nav-link" id="nav-logout" style="margin-left:15px; color:var(--dark-red)">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+          </a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <div id="auth-overlay" class="auth-wrapper visible">
+    <div class="auth-card">
+      <div class="auth-header">
+        <i class="fa-solid fa-plane-departure auth-logo-icon"></i>
+        <h2>Welcome to WanderAI</h2>
+        <p>Your premium travel companion.</p>
+      </div>
+      
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-tab="login">Login</button>
+        <button class="auth-tab" data-tab="signup">Sign Up</button>
+      </div>
+
+      <form id="login-form" class="auth-form visible">
+        <div class="form-group">
+          <label><i class="fa-solid fa-user"></i> Username</label>
+          <input type="text" id="login-username" required>
+        </div>
+        <div class="form-group">
+          <label><i class="fa-solid fa-lock"></i> Password</label>
+          <input type="password" id="login-password" required>
+        </div>
+        <button type="submit" class="btn-primary" style="width: 100%; margin-top: 10px;">Login</button>
+      </form>
+
+      <form id="signup-form" class="auth-form">
+        <div class="form-group">
+          <label><i class="fa-solid fa-user"></i> Username</label>
+          <input type="text" id="signup-username" required>
+        </div>
+        <div class="form-group">
+          <label><i class="fa-solid fa-lock"></i> Password</label>
+          <input type="password" id="signup-password" required>
+        </div>
+        <button type="submit" class="btn-primary" style="width: 100%; margin-top: 10px;">Sign Up</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="app-content" class="hidden">
+    <main class="main">
+    <section class="hero" id="hero-section">
+      <div class="hero-bg"></div>
+      <div class="hero-content">
+        <h1 class="hero-title">Discover Your Next <span class="highlight">Adventure</span></h1>
+        <p class="hero-subtitle">AI-powered travel planning tailored just for you</p>
+
+        <div class="search-card">
+          <form id="trip-form">
+            <div class="form-row">
+              <div class="form-group city-group">
+                <label for="city-input">
+                  <i class="fa-solid fa-city"></i> Destination
+                </label>
+                <input type="text" id="city-input" placeholder="Where to?" required>
+              </div>
+              <div class="form-group">
+                <label for="days-select">
+                  <i class="fa-solid fa-calendar"></i> Days
+                </label>
+                <select id="days-select" required>
+                  <option value="1">1 Day</option>
+                  <option value="2">2 Days</option>
+                  <option value="3">3 Days</option>
+                  <option value="4">4 Days</option>
+                  <option value="5">5 Days</option>
+                  <option value="6">6 Days</option>
+                  <option value="7" selected>7 Days</option>
+                  <option value="8">8 Days</option>
+                  <option value="9">9 Days</option>
+                  <option value="10">10 Days</option>
+                  <option value="11">11 Days</option>
+                  <option value="12">12 Days</option>
+                  <option value="13">13 Days</option>
+                  <option value="14">14 Days</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="travelers-select">
+                  <i class="fa-solid fa-users"></i> Travelers
+                </label>
+                <select id="travelers-select" required>
+                  <option value="1" selected>1 Solo</option>
+                  <option value="2">2 Travelers</option>
+                  <option value="3">3 Travelers</option>
+                  <option value="4">4 Travelers</option>
+                  <option value="5">5 Travelers</option>
+                  <option value="6">6 Travelers</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="budget-select">
+                  <i class="fa-solid fa-wallet"></i> Budget
+                </label>
+                <select id="budget-select" required>
+                  <option value="budget">Budget</option>
+                  <option value="mid-range" selected>Mid-range</option>
+                  <option value="luxury">Luxury</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group full-width">
+                <label for="interests-input">
+                  <i class="fa-solid fa-heart"></i> Interests (optional)
+                </label>
+                <input type="text" id="interests-input" placeholder="history, food, beaches, nature, nightlife...">
+              </div>
+            </div>
+            <button type="submit" class="btn-primary" id="submit-btn">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              Plan My Trip
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <div class="status-bar" id="status-bar">
+      <div class="status-content">
+        <div class="spinner"></div>
+        <span class="status-message" id="status-message">Connecting to AI...</span>
+      </div>
+    </div>
+
+    <section class="results" id="results-section">
+      <div class="results-header">
+        <div class="trip-summary" id="trip-summary"></div>
+      </div>
+
+      <div class="itinerary-split-layout">
+        <div class="timeline-panel">
+          <div id="timeline-container">
+            <div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i><p>Building your immersive itinerary...</p></div>
+          </div>
+        </div>
+        <div class="map-panel">
+          <div class="map-wrapper">
+            <div id="map" class="map-container"></div>
+            <div class="route-info" id="route-info"></div>
+            <div class="map-controls">
+              <button class="layer-btn active" data-layer="places">
+                <i class="fa-solid fa-location-dot"></i> Places
+              </button>
+              <button class="layer-btn active" data-layer="hotels">
+                <i class="fa-solid fa-bed"></i> Hotels
+              </button>
+              <button class="layer-btn active" data-layer="route">
+                <i class="fa-solid fa-route"></i> Route
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="my-trips" id="my-trips-section" style="display: none;">
+      <div class="section-header">
+        <h2>My Saved Trips</h2>
+      </div>
+      <div class="trips-grid" id="trips-grid"></div>
+    </section>
+  </main>
+  </div>
+
+  <div class="chat-overlay" id="chat-overlay"></div>
+  <aside class="chat-panel" id="chat-panel">
+    <div class="chat-header">
+      <div class="chat-header-info">
+        <i class="fa-solid fa-robot"></i>
+        <span>AI Travel Guide</span>
+        <span class="chat-city" id="chat-city"></span>
+      </div>
+      <button class="chat-close" id="chat-close">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <div class="chat-messages" id="chat-messages"></div>
+    <div class="chat-suggestions" id="chat-suggestions">
+      <button class="suggestion-btn" data-question="Best local food?">
+        <i class="fa-solid fa-utensils"></i> Best local food?
+      </button>
+      <button class="suggestion-btn" data-question="Is it safe?">
+        <i class="fa-solid fa-shield-halved"></i> Is it safe?
+      </button>
+      <button class="suggestion-btn" data-question="Visa requirements?">
+        <i class="fa-solid fa-passport"></i> Visa requirements?
+      </button>
+      <button class="suggestion-btn" data-question="What to pack?">
+        <i class="fa-solid fa-suitcase"></i> What to pack?
+      </button>
+    </div>
+    <div class="chat-input-area">
+      <input type="text" id="chat-input" placeholder="Ask about the city...">
+      <button class="chat-send" id="chat-send">
+        <i class="fa-solid fa-paper-plane"></i>
+      </button>
+    </div>
+  </aside>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
