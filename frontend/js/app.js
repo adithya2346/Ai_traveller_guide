@@ -19,6 +19,84 @@
 
   const API_BASE = '/api';
 
+  const speechController = {
+    synth: window.speechSynthesis,
+    utterance: null,
+    isPlaying: false,
+    currentBtn: null,
+
+    speak(text, buttonEl) {
+      if (!this.synth) {
+        showToast('Text-to-speech not supported in this browser', 'error');
+        return;
+      }
+
+      if (this.isPlaying) {
+        this.stop();
+        if (this.currentBtn === buttonEl) {
+          return;
+        }
+      }
+
+      this.currentBtn = buttonEl;
+      this.utterance = new SpeechSynthesisUtterance(text);
+      this.isPlaying = true;
+
+      const voices = this.synth.getVoices();
+      const alexaVoice = voices.find(v => 
+        (v.name.includes('Google') && v.lang.includes('en')) || 
+        v.name.toLowerCase().includes('zira') || 
+        v.name.toLowerCase().includes('samantha') || 
+        v.name.toLowerCase().includes('female') || 
+        v.name.toLowerCase().includes('hazel')
+      ) || voices.find(v => v.lang.includes('en'));
+
+      if (alexaVoice) {
+        this.utterance.voice = alexaVoice;
+      }
+
+      this.utterance.rate = 0.95;
+      this.utterance.pitch = 1.05;
+
+      if (buttonEl) {
+        buttonEl.classList.add('audio-active');
+        const icon = buttonEl.querySelector('i');
+        if (icon) {
+          icon.className = 'fa-solid fa-volume-high fa-beat-fade';
+        }
+      }
+
+      this.utterance.onend = () => {
+        this.resetUI();
+      };
+
+      this.utterance.onerror = () => {
+        this.resetUI();
+      };
+
+      this.synth.speak(this.utterance);
+    },
+
+    stop() {
+      if (this.synth) {
+        this.synth.cancel();
+      }
+      this.resetUI();
+    },
+
+    resetUI() {
+      this.isPlaying = false;
+      if (this.currentBtn) {
+        this.currentBtn.classList.remove('audio-active');
+        const icon = this.currentBtn.querySelector('i');
+        if (icon) {
+          icon.className = 'fa-solid fa-volume-high';
+        }
+        this.currentBtn = null;
+      }
+    }
+  };
+
   const categoryColors = {
     museum: '#7C3AED',
     temple: '#D97706',
@@ -73,7 +151,16 @@
     const token = localStorage.getItem('wanderai_token');
     const headers = { ...options.headers };
     if (token) headers['Authorization'] = `Bearer ${token}`;
-    return fetch(url, { ...options, headers });
+    return fetch(url, { ...options, headers }).then(res => {
+      if (res.status === 401 || res.status === 403) {
+        localStorage.removeItem('wanderai_token');
+        localStorage.removeItem('wanderai_username');
+        checkAuth();
+        showToast('Session expired. Please log in again.', 'error');
+        throw new Error('Unauthorized');
+      }
+      return res;
+    });
   };
 
   function showStatus(message) {
@@ -282,9 +369,14 @@
         let placeHtml = `
           <div class="timeline-item-container">
             <div class="place-card" style="margin:0">
-              <div class="place-header">
+              <div class="place-header" style="position:relative;">
                 <span class="place-category ${category}">${category}</span>
-                <h3 class="place-name">${item.place_name}</h3>
+                <div style="display:flex; justify-content:space-between; align-items:center; width:100%; margin-top:4px;">
+                  <h3 class="place-name" style="margin:0">${item.place_name}</h3>
+                  <button class="place-audio-btn" data-name="${item.place_name}" style="background:transparent; border:none; color:var(--teal); cursor:pointer; font-size:1.15rem; display:inline-flex; align-items:center; justify-content:center; transition:color 0.2s;" title="Listen to Place Audio Guide">
+                    <i class="fa-solid fa-volume-high"></i>
+                  </button>
+                </div>
                 <div class="place-rating">${renderStars(placeDetail.rating || 0)} <span>${(placeDetail.rating || 0).toFixed(1)}</span></div>
               </div>
               <div class="place-body">
@@ -333,9 +425,14 @@
               <h3>Day ${day.day_number}</h3>
               <p style="color:#6B7280;font-size:0.9rem">${day.theme || ''}</p>
             </div>
-            <a href="${mapsUrl}" target="_blank" style="background:var(--teal); color:white; padding:8px 16px; border-radius:var(--radius); text-decoration:none; font-size:0.85rem; font-weight:600; box-shadow:var(--shadow-sm); transition:all 0.2s; display:inline-flex; align-items:center; gap:8px;">
-              <i class="fa-solid fa-map-location-dot"></i> Start Tour
-            </a>
+            <div style="display:flex; gap: 8px;">
+              <button class="day-audio-btn" data-day="${day.day_number}" style="background:linear-gradient(135deg, var(--coral), #C9644C); color:white; padding:8px 16px; border:none; border-radius:var(--radius); font-size:0.85rem; font-weight:600; box-shadow:var(--shadow-sm); transition:all 0.2s; display:inline-flex; align-items:center; gap:8px; cursor:pointer;" title="Listen to Full Day Guide">
+                <i class="fa-solid fa-volume-high"></i> Listen Guide
+              </button>
+              <a href="${mapsUrl}" target="_blank" style="background:var(--teal); color:white; padding:8px 16px; border-radius:var(--radius); text-decoration:none; font-size:0.85rem; font-weight:600; box-shadow:var(--shadow-sm); transition:all 0.2s; display:inline-flex; align-items:center; gap:8px;">
+                <i class="fa-solid fa-map-location-dot"></i> Start Tour
+              </a>
+            </div>
           </div>
           <div class="timeline-items">
             ${itemsHtml}
@@ -688,12 +785,15 @@
   }
 
   function loadTrips() {
-    elements.myTripsSection.style.display = 'block';
+    elements.myTripsSection.classList.remove('hidden');
     elements.resultsSection.classList.remove('visible');
-    elements.heroSection.style.display = 'none';
+    elements.heroSection.classList.add('hidden');
 
-    fetch(`${API_BASE}/trips`)
-      .then(res => res.json())
+    authFetch(`${API_BASE}/trips`)
+      .then(res => {
+        if (!res.ok) throw new Error('Failed to load trips');
+        return res.json();
+      })
       .then(data => {
         if (!data.trips || !data.trips.length) {
           elements.tripsGrid.innerHTML = '<div class="empty-state"><i class="fa-solid fa-bookmark"></i><p>No saved trips yet</p></div>';
@@ -727,7 +827,7 @@
   function deleteTrip(tripId) {
     if (!confirm('Delete this trip?')) return;
 
-    fetch(`${API_BASE}/trips/${tripId}`, { method: 'DELETE' })
+    authFetch(`${API_BASE}/trips/${tripId}`, { method: 'DELETE' })
       .then(res => {
         if (!res.ok) throw new Error('Failed to delete');
         return res.json();
@@ -818,6 +918,19 @@
       handleAuth(`${API_BASE}/auth/register`, { username, password });
     });
 
+    const handleGuestLogin = () => {
+      const randomId = Math.floor(100000 + Math.random() * 900000);
+      const username = `guest_${randomId}`;
+      const password = `pass_${randomId}`;
+      
+      showToast('Creating guest session...', 'success');
+      handleAuth(`${API_BASE}/auth/register`, { username, password });
+    };
+
+    document.querySelectorAll('.btn-guest-login').forEach(btn => {
+      btn.addEventListener('click', handleGuestLogin);
+    });
+
     elements.navLogout.addEventListener('click', (e) => {
       e.preventDefault();
       localStorage.removeItem('wanderai_token');
@@ -886,6 +999,69 @@
         elements.chatInput.value = btn.dataset.question;
         sendChat();
       });
+    });
+
+    elements.timelineContainer.addEventListener('click', (e) => {
+      const dayAudioBtn = e.target.closest('.day-audio-btn');
+      const placeAudioBtn = e.target.closest('.place-audio-btn');
+
+      if (dayAudioBtn) {
+        const dayNum = parseInt(dayAudioBtn.dataset.day);
+        const day = state.currentPlan.schedule.days.find(d => d.day_number === dayNum);
+        if (day) {
+          let text = `Here is your itinerary for Day ${day.day_number}, themed around ${day.theme}. ${day.morning_note || ''}. `;
+          day.items.forEach(item => {
+            text += `From ${item.time_start} to ${item.time_end}, you will visit ${item.place_name} to ${item.activity}. `;
+            if (item.transport_to_next && item.transport_to_next !== 'none') {
+              text += `Then take ${item.transport_to_next} for ${item.transport_duration_mins || ''} minutes. `;
+            }
+          });
+          if (day.evening_suggestion) {
+            text += `For the evening, we suggest: ${day.evening_suggestion}. `;
+          }
+          text += `Have an amazing day!`;
+          speechController.speak(text, dayAudioBtn);
+        }
+      } else if (placeAudioBtn) {
+        const placeName = placeAudioBtn.dataset.name;
+        if (speechController.isPlaying && speechController.currentBtn === placeAudioBtn) {
+          speechController.stop();
+          return;
+        }
+
+        const icon = placeAudioBtn.querySelector('i');
+        const originalClass = icon ? icon.className : 'fa-solid fa-volume-high';
+        if (icon) icon.className = 'fa-solid fa-spinner fa-spin';
+        placeAudioBtn.style.pointerEvents = 'none';
+
+        fetch(`${API_BASE}/place-history?place=${encodeURIComponent(placeName)}&city=${encodeURIComponent(state.currentCity || '')}`)
+          .then(res => {
+            if (!res.ok) throw new Error();
+            return res.json();
+          })
+          .then(data => {
+            if (icon) icon.className = originalClass;
+            placeAudioBtn.style.pointerEvents = 'auto';
+            
+            const place = state.currentPlan && state.currentPlan.places 
+              ? state.currentPlan.places.find(p => p.name === placeName) 
+              : null;
+            const historyText = data.history || (place ? `${place.name}. ${place.description}. ${place.tips || ''}` : `${placeName}.`);
+            speechController.speak(historyText, placeAudioBtn);
+          })
+          .catch(() => {
+            if (icon) icon.className = originalClass;
+            placeAudioBtn.style.pointerEvents = 'auto';
+            
+            const place = state.currentPlan && state.currentPlan.places 
+              ? state.currentPlan.places.find(p => p.name === placeName) 
+              : null;
+            const fallbackText = place 
+              ? `${place.name}. ${place.description}. Insider tip: ${place.tips || 'Enjoy your visit.'}`
+              : `${placeName}. Discover and enjoy this wonderful place.`;
+            speechController.speak(fallbackText, placeAudioBtn);
+          });
+      }
     });
 
     elements.tripsGrid.addEventListener('click', (e) => {

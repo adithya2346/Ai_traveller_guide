@@ -146,9 +146,9 @@ function saveDB() {
 function run(sql, params = []) {
   try {
     db.run(sql, params);
-    saveDB();
     const result = db.exec("SELECT last_insert_rowid()");
     const lastId = result.length > 0 && result[0].values.length > 0 ? result[0].values[0][0] : 0;
+    saveDB();
     return { lastInsertRowid: lastId };
   } catch (e) {
     console.error('DB run error:', e.message);
